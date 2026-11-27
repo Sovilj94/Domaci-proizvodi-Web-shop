@@ -47,6 +47,10 @@ public class AdminController : ApiControllerBase
     public async Task<IActionResult> PlanPoslovanja([FromQuery] int narudzbi = 200, [FromQuery] int? godina = null, [FromQuery] int? mjesec = null, [FromQuery] decimal dodatno = 0m) =>
         Envelope(await Mediator.Send(new GetPlanPoslovanjaQuery(narudzbi, godina, mjesec, dodatno)));
 
+    [HttpGet("admin/poslovanje/sedmice")]
+    public async Task<IActionResult> PoslovanjeSedmice([FromQuery] int broj = 12) =>
+        Envelope(await Mediator.Send(new GetPoslovanjeSedmiceQuery(broj)));
+
     [HttpGet("admin/poslovanje/godina")]
     public async Task<IActionResult> PoslovanjeGodina([FromQuery] int? godina) =>
         Envelope(await Mediator.Send(new GetPoslovanjeGodinaQuery(godina)));

@@ -4,10 +4,11 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
-import { CalendarDays, ChevronLeft, ChevronRight, Printer } from "lucide-react";
+import { ChevronLeft, ChevronRight, Printer } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { LoadingBlock } from "@/components/ui/spinner";
+import { Promjena } from "@/components/admin/poslovanje/kartica-poslovanja";
 import { GrafikonGodine } from "@/components/admin/poslovanje/grafikon-godine";
 import { Odjeljak } from "@/components/admin/poslovanje/odjeljak";
 import { Tabela, type Kolona } from "@/components/admin/poslovanje/tabela";
@@ -18,6 +19,16 @@ import { formatPrice } from "@/lib/utils";
 
 type RedSezone = PoslovanjeGodine["sezona"][number];
 
+/** Iznos sa ▲/▼ prema prethodnom mjesecu. */
+function SaPromjenom({ tekst, sada, prije, className }: { tekst: string; sada: number; prije?: number; className?: string }) {
+  return (
+    <span className="inline-flex flex-col items-end leading-tight">
+      <span className={className}>{tekst}</span>
+      <Promjena sada={sada} prije={prije} className="text-[11px]" />
+    </span>
+  );
+}
+
 /** Godišnji pregled poslovanja po mjesecima isporuke. Bez ?godina= otvara tekuću godinu. */
 export default function AdminPoslovanjeGodinaPage() {
   return (
@@ -25,13 +36,6 @@ export default function AdminPoslovanjeGodinaPage() {
       <Godina />
     </Suspense>
   );
-}
-
-/** Tekuća godina → tekući mjesec; prošla → decembar; buduća → januar. */
-function mjesecZaPovratak(godina: number) {
-  const sada = new Date();
-  if (godina === sada.getFullYear()) return sada.getMonth() + 1;
-  return godina < sada.getFullYear() ? 12 : 1;
 }
 
 function Godina() {
@@ -44,6 +48,8 @@ function Godina() {
     queryFn: () => adminApi.poslovanjeGodina(g),
   });
   const d = q.data;
+  // Januar se ne poredi: decembar prethodne godine nije u ovom odgovoru.
+  const prethodni = (mjesec: number) => (mjesec > 1 ? d?.mjeseci[mjesec - 2] : undefined);
 
   const koloneSezone: Kolona<RedSezone>[] = [
     { naslov: "Kategorija", vrijednost: (r) => r.kategorija },
@@ -80,11 +86,6 @@ function Godina() {
           >
             <ChevronRight className="h-4 w-4" />
           </Button>
-          <Link href={d ? `/admin/poslovanje?godina=${d.godina}&mjesec=${mjesecZaPovratak(d.godina)}` : "/admin/poslovanje"}>
-            <Button variant="secondary" size="sm">
-              <CalendarDays className="h-4 w-4" /> Mjesec
-            </Button>
-          </Link>
           <Button variant="secondary" size="sm" onClick={() => window.print()} disabled={!d}>
             <Printer className="h-4 w-4" /> Štampaj
           </Button>
@@ -105,7 +106,7 @@ function Godina() {
             <GrafikonGodine mjeseci={d.mjeseci} />
           </div>
 
-          <Odjeljak naslov="Po mjesecima">
+          <Odjeljak naslov="Po mjesecima" opis="Strelica poredi sa mjesecom prije.">
             <Tabela
               kljuc={(r) => String(r.mjesec)}
               redovi={d.mjeseci}
@@ -122,16 +123,31 @@ function Godina() {
                     </Link>
                   ),
                 },
-                { naslov: "Neto", vrijednost: (r) => formatPrice(r.neto), desno: true },
+                {
+                  naslov: "Neto",
+                  vrijednost: (r) => <SaPromjenom tekst={formatPrice(r.neto)} sada={r.neto} prije={prethodni(r.mjesec)?.neto} />,
+                  desno: true,
+                },
                 { naslov: "Zarada", vrijednost: (r) => formatPrice(r.zarada), desno: true },
                 { naslov: "Marža", vrijednost: (r) => procenat(r.marza), desno: true },
                 { naslov: "Troškovi", vrijednost: (r) => formatPrice(r.troskovi), desno: true },
                 {
                   naslov: "Dobit",
-                  vrijednost: (r) => <span className={r.dobit < 0 ? "text-red-700" : undefined}>{formatPrice(r.dobit)}</span>,
+                  vrijednost: (r) => (
+                    <SaPromjenom
+                      tekst={formatPrice(r.dobit)}
+                      sada={r.dobit}
+                      prije={prethodni(r.mjesec)?.dobit}
+                      className={r.dobit < 0 ? "text-red-700" : undefined}
+                    />
+                  ),
                   desno: true,
                 },
-                { naslov: "Narudžbi", vrijednost: (r) => r.narudzbi, desno: true },
+                {
+                  naslov: "Narudžbi",
+                  vrijednost: (r) => <SaPromjenom tekst={String(r.narudzbi)} sada={r.narudzbi} prije={prethodni(r.mjesec)?.narudzbi} />,
+                  desno: true,
+                },
                 { naslov: "Kupaca", vrijednost: (r) => r.aktivniKupci, desno: true },
                 { naslov: "Pretplata", vrijednost: (r) => r.aktivnePretplate ?? "—", desno: true },
               ]}

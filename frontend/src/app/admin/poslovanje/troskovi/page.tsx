@@ -1,10 +1,9 @@
 "use client";
 
 import { Suspense, useState } from "react";
-import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ChartColumn, ChevronLeft, ChevronRight, Paperclip, Pencil, Plus, Trash2 } from "lucide-react";
+import { ChevronLeft, ChevronRight, Paperclip, Pencil, Plus, Trash2 } from "lucide-react";
 import { AdminLadica } from "@/components/admin/admin-ladica";
 import { KarticaPoslovanja } from "@/components/admin/poslovanje/kartica-poslovanja";
 import { Odjeljak } from "@/components/admin/poslovanje/odjeljak";
@@ -88,11 +87,6 @@ function Troskovi() {
           <Button variant="secondary" size="sm" onClick={() => idi(1)} aria-label="Sljedeći mjesec">
             <ChevronRight className="h-4 w-4" />
           </Button>
-          <Link href={`/admin/poslovanje?godina=${godina}&mjesec=${mjesec}`}>
-            <Button variant="secondary" size="sm">
-              <ChartColumn className="h-4 w-4" /> Poslovanje mjeseca
-            </Button>
-          </Link>
           <Button size="sm" onClick={() => setLadica({ trosak: null })} disabled={!d || d.vrste.every((v) => !v.aktivna)}>
             <Plus className="h-4 w-4" /> Dodaj trošak
           </Button>

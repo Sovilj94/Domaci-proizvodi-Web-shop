@@ -74,3 +74,18 @@ export function skalaSaMinusom(vrijednosti: number[]): { max: number; min: numbe
   const najmanja = Math.min(0, ...vrijednosti);
   return { max: zaokruziGore(Math.max(0, ...vrijednosti)), min: najmanja < 0 ? zaokruziGore(-najmanja) : 0 };
 }
+
+/**
+ * Kartice ekrana Poslovanje. Izabrani period putuje dalje: mjesec i troškovi čitaju godinu i mjesec,
+ * godina samo godinu; bez izbora svaki ekran otvara tekući period (bira ga server).
+ */
+export function tabovi(godina?: number, mjesec?: number): { naziv: string; href: string }[] {
+  const gm = godina && mjesec ? `?godina=${godina}&mjesec=${mjesec}` : "";
+  return [
+    { naziv: "Sedmice", href: "/admin/poslovanje/sedmice" },
+    { naziv: "Mjeseci", href: `/admin/poslovanje${gm}` },
+    { naziv: "Godina", href: `/admin/poslovanje/godina${godina ? `?godina=${godina}` : ""}` },
+    { naziv: "Troškovi", href: `/admin/poslovanje/troskovi${gm}` },
+    { naziv: "Plan", href: "/admin/poslovanje/plan" },
+  ];
+}

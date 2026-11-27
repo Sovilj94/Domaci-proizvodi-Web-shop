@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { procenat, promjena, redoviDobiti, skalaGrafikona, skalaSaMinusom, susjedniMjesec, zaokruziGore } from "./poslovanje.ts";
+import { procenat, promjena, redoviDobiti, tabovi, skalaGrafikona, skalaSaMinusom, susjedniMjesec, zaokruziGore } from "./poslovanje.ts";
 
 const TROSKOVI = {
   ambalaza: 12.5,
@@ -79,4 +79,27 @@ test("skala grafikona zaokružuje gore na 1/2/5 × 10^n i ima pet podjela", () =
   assert.equal(zaokruziGore(5000), 5000);
   assert.deepEqual(skalaGrafikona([0, 3200, 1500]), { max: 5000, podjele: [0, 1250, 2500, 3750, 5000] });
   assert.equal(skalaGrafikona([-50, 0]).max, 1); // gubitak se crta od nule, skala prati pozitivne
+});
+
+test("tabovi nose izabrani mjesec i godinu tamo gdje ih ekran čita", () => {
+  const t = tabovi(2026, 10);
+  assert.deepEqual(
+    t.map((x) => [x.naziv, x.href]),
+    [
+      ["Sedmice", "/admin/poslovanje/sedmice"],
+      ["Mjeseci", "/admin/poslovanje?godina=2026&mjesec=10"],
+      ["Godina", "/admin/poslovanje/godina?godina=2026"],
+      ["Troškovi", "/admin/poslovanje/troskovi?godina=2026&mjesec=10"],
+      ["Plan", "/admin/poslovanje/plan"],
+    ],
+  );
+});
+
+test("tabovi bez izbora otvaraju tekući period", () => {
+  assert.deepEqual(
+    tabovi(undefined, undefined).map((x) => x.href),
+    ["/admin/poslovanje/sedmice", "/admin/poslovanje", "/admin/poslovanje/godina", "/admin/poslovanje/troskovi", "/admin/poslovanje/plan"],
+  );
+  assert.equal(tabovi(2025, undefined)[2].href, "/admin/poslovanje/godina?godina=2025");
+  assert.equal(tabovi(2025, undefined)[1].href, "/admin/poslovanje");
 });
