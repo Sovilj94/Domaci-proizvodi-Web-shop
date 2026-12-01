@@ -71,6 +71,42 @@ public class GetAdminZadaciHandler(IAppDbContext db, IOptions<KorpiceOpcije> opc
                     Link = "/admin/nabavka", Akcija = "Otvori nabavku",
                 });
             }
+
+            // Ostatak prethodne sedmice ide dalje tek kad se pregleda (uredno ili otpis).
+            var nepregledano = nabavka.Ostaci.Count(o => o.ProvjerenoAt is null);
+            if (nepregledano > 0)
+                zadaci.Add(new ZadatakDto
+                {
+                    Kljuc = "pregled_ostatka", Nivo = "hitno", Broj = nepregledano,
+                    Naslov = Mnozina(nepregledano, "artikal je ostao", "artikla su ostala", "artikala je ostalo") +
+                             $" od sedmice {nabavka.Ostaci[0].Sedmica} — pregledaj robu",
+                    Opis = "Provjeri da li je roba uredna za dalju distribuciju ili je za otpis; uredna umanjuje nabavku.",
+                    Link = $"/admin/nabavka?datum={isporukaNabavke:yyyy-MM-dd}", Akcija = "Pregledaj",
+                });
+        }
+
+        // Kad se sve razveze: zadnja sedmica čija je isporuka prošla, a ostatak još nije upisan.
+        var danas = TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, SedmicaHelper.Zona).Date;
+        var (gRazvezeno, sRazvezeno) = danas > isporukaNabavke.Date
+            ? (gNabavke, sNabavke)
+            : SedmicaHelper.Pomjeri(gNabavke, sNabavke, -1);
+        var narudzbeRazvezene = await db.Orders
+            .Where(o => o.Godina == gRazvezeno && o.Sedmica == sRazvezeno && o.Status != OrderStatus.Cancelled)
+            .Select(o => o.Status)
+            .ToListAsync(ct);
+        if (narudzbeRazvezene.Count > 0
+            && narudzbeRazvezene.All(s => s is OrderStatus.Delivered or OrderStatus.FailedDelivery)
+            && !await db.OstaciRobe.AnyAsync(o => o.Godina == gRazvezeno && o.Sedmica == sRazvezeno, ct))
+        {
+            var isporukaRazvezene = TimeZoneInfo.ConvertTimeFromUtc(
+                SedmicaHelper.DatumIsporuke(gRazvezeno, sRazvezeno, dan, vrijemeOd), SedmicaHelper.Zona);
+            zadaci.Add(new ZadatakDto
+            {
+                Kljuc = "upis_ostatka", Nivo = "info", Broj = 1,
+                Naslov = $"Sedmica {sRazvezeno} je razvezena — upiši šta je ostalo",
+                Opis = "Ostatak se pregleda i umanjuje nabavku sljedeće sedmice.",
+                Link = $"/admin/nabavka?datum={isporukaRazvezene:yyyy-MM-dd}&prikaz=ostatak", Akcija = "Upiši ostatak",
+            });
         }
 
         // Pakuje se tek zaključena narudžba — otvorena se još mijenja.

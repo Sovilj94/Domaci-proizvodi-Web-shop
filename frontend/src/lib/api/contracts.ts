@@ -273,8 +273,12 @@ export interface StavkaPakerske {
   /** Gazdinstvo od kog se artikal nabavlja; izostavljeno kad artikla više nema u katalogu. */
   proizvodjacId?: string;
   artikal: string;
-  /** Ukupno potrebno: sadržaj korpica + Špajz. */
+  /** Ukupno potrebno: sadržaj korpica + Špajz. Toliko se i pakuje. */
   kolicina: number;
+  /** Dio koji pokriva upotrebljiv ostatak prethodne sedmice (izostavljeno kod starijeg API-ja = 0). */
+  odOstatka?: number;
+  /** Koliko stvarno treba kupiti: kolicina − odOstatka. Po ovome idu otkupni listovi. */
+  zaNabavku?: number;
   uKorpicama: number;
   uSpajzu: number;
   /** Trenutno stanje, već umanjeno za prodato iz Špajza. */
@@ -311,6 +315,55 @@ export interface PakerskaLista {
   nabavnaVrijednost: number;
   bezNabavneCijene: number;
   stavke: StavkaPakerske[];
+  /** Roba ostala poslije dostava prethodne sedmice — pregleda se prije dalje distribucije. */
+  ostaci?: OstatakPakerske[];
+}
+
+export interface OstatakPakerske {
+  id: string;
+  productId: string;
+  artikal: string;
+  jedinica: string;
+  /** Sedmica poslije čijih dostava je roba ostala. */
+  godina: number;
+  sedmica: number;
+  kolicina: number;
+  otpisano: number;
+  upotrebljivo: number;
+  /** Koliko upotrebljivog ostatka ide u narudžbe ove sedmice. */
+  uNarudzbama: number;
+  /** Null = roba još nije pregledana. */
+  provjerenoAt: string | null;
+}
+
+/** Upis ostatka poslije dostava jedne sedmice. */
+export interface UnosOstatka {
+  godina: number;
+  sedmica: number;
+  /** Narudžbe koje još nisu razvezene (ni isporučene, ni neuspjele, ni otkazane). */
+  neisporuceno: number;
+  /** Sedmica čiju nabavku ostatak umanjuje. */
+  sljedecaGodina: number;
+  sljedecaSedmica: number;
+  upisanoAt: string | null;
+  stavke: StavkaUnosaOstatka[];
+}
+
+export interface StavkaUnosaOstatka {
+  productId: string;
+  artikal: string;
+  jedinica: string;
+  isporuceno: number;
+  /** Zbir „primljeno" sa otkupnih listova; null kad nije upisano. */
+  primljeno: number | null;
+  /** Upotrebljiv ostatak prethodne sedmice koji je ušao u ovu. */
+  odRanije: number;
+  /** primljeno + od ranije − isporučeno; null bez primljenog. */
+  predlog: number | null;
+  /** Upisano; null = još nije. */
+  ostalo: number | null;
+  otpisano: number;
+  provjerenoAt: string | null;
 }
 
 export interface GenerisiSadrzajRequest {

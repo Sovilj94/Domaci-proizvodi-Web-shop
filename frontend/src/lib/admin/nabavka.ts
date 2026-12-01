@@ -1,10 +1,13 @@
-import type { OtkupniList, StavkaPakerske } from "@/lib/api/contracts";
+import type { OstatakPakerske, OtkupniList, StavkaPakerske } from "@/lib/api/contracts";
 
 /** Jedan red spiska za nabavku: koliko čega treba, bez obzira od koga se kupuje. */
 export interface RedNabavke {
   artikal: string;
   jedinica: string;
+  /** Koliko treba KUPITI — već umanjeno za upotrebljiv ostatak prethodne sedmice. */
   kolicina: number;
+  /** Dio narudžbi koji pokriva ostatak prethodne sedmice (ne kupuje se). */
+  odOstatka: number;
   artikalObrisan: boolean;
   /** Nabavna vrijednost reda; null kad nijedan dio nema nabavnu cijenu. */
   trosak: number | null;
@@ -22,6 +25,11 @@ export interface GrupaNabavke {
   trosak: number | null;
 }
 
+/** Ostatak koji još niko nije pregledao — nabavka ga ne smije prećutati. */
+export function nepregledaniOstaci(ostaci: OstatakPakerske[] | undefined): OstatakPakerske[] {
+  return (ostaci ?? []).filter((o) => o.provjerenoAt == null);
+}
+
 const zaokruzi = (x: number, decimala = 3) => Math.round(x * 10 ** decimala) / 10 ** decimala;
 
 /**
@@ -36,6 +44,7 @@ export function spisakRobe(stavke: StavkaPakerske[]): RedNabavke[] {
       artikal: s.artikal,
       jedinica: s.jedinica,
       kolicina: 0,
+      odOstatka: 0,
       artikalObrisan: false,
       trosak: null,
       kategorija: s.kategorija ?? "",
@@ -43,9 +52,12 @@ export function spisakRobe(stavke: StavkaPakerske[]): RedNabavke[] {
       grupa: s.grupa || "Ostalo",
       redGrupe: s.redGrupe ?? Number.MAX_SAFE_INTEGER,
     };
-    r.kolicina = zaokruzi(r.kolicina + s.kolicina);
+    // Kupuje se ono što ostatak ne pokriva; stariji API ne šalje zaNabavku — tada je to sve.
+    const kupiti = s.zaNabavku ?? s.kolicina;
+    r.kolicina = zaokruzi(r.kolicina + kupiti);
+    r.odOstatka = zaokruzi(r.odOstatka + (s.odOstatka ?? 0));
     r.artikalObrisan ||= s.artikalObrisan;
-    if (s.nabavnaCijena && s.nabavnaCijena > 0) r.trosak = zaokruzi((r.trosak ?? 0) + s.kolicina * s.nabavnaCijena, 2);
+    if (s.nabavnaCijena && s.nabavnaCijena > 0) r.trosak = zaokruzi((r.trosak ?? 0) + kupiti * s.nabavnaCijena, 2);
     redovi.set(kljuc, r);
   }
   return [...redovi.values()].sort((a, b) => a.artikal.localeCompare(b.artikal, "sr-Latn"));

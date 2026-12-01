@@ -184,6 +184,7 @@ import type {
   PrijedlogRasporeda,
   ProducerInput,
   UnesiPrimljenoRequest,
+  UnosOstatka,
   ProductInput,
   ProfileInput,
   RegisterRequest,
@@ -780,6 +781,20 @@ export const adminApi = {
 
   unesiPrimljeno: (id: string, body: UnesiPrimljenoRequest) =>
     apiFetch<OtkupniList>(`/admin/otkupni-listovi/${id}/primljeno`, { method: "PUT", body }).then((r) => r.data),
+
+  /** Ostatak robe poslije dostava sedmice, sa predlogom po artiklu. */
+  ostatakRobe: (godina: number, sedmica: number) =>
+    apiFetch<UnosOstatka>("/admin/ostatak-robe", { query: { godina, sedmica } }).then((r) => r.data),
+
+  /** Upis ostatka: broj = toliko je ostalo (0 = ništa), null = nije upisano. */
+  sacuvajOstatak: (godina: number, sedmica: number, stavke: { productId: string; kolicina: number | null }[]) =>
+    apiFetch<UnosOstatka>("/admin/ostatak-robe", { method: "PUT", query: { godina, sedmica }, body: { stavke } }).then(
+      (r) => r.data,
+    ),
+
+  /** Pregled ostatka: 0 = uredno, inače koliko se otpisuje. */
+  pregledajOstatak: (id: string, otpisano: number) =>
+    apiFetch<void>(`/admin/ostatak-robe/${id}/pregled`, { method: "PUT", body: { otpisano } }).then(() => undefined),
 
   /* Utisci */
   utisci: () => apiFetch<Utisak[]>("/admin/utisci").then((r) => r.data),

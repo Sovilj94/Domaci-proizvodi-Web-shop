@@ -189,7 +189,14 @@ function KarticaGazdinstva({
           <tbody className="tabular-nums">
             {g.redovi.map((r) => (
               <tr key={`${r.artikal}|${r.jedinica}`} className="border-b border-line last:border-0">
-                <td className="px-3 py-2.5 font-medium text-ink">{r.artikal}</td>
+                <td className="px-3 py-2.5 font-medium text-ink">
+                  {r.artikal}
+                  {r.odOstatka > 0 && (
+                    <span className="block text-xs font-medium text-honey-700">
+                      + {broj(r.odOstatka)} {r.jedinica} iz ostatka prošle sedmice — pregledati robu
+                    </span>
+                  )}
+                </td>
                 <td className="whitespace-nowrap px-3 py-2.5 text-right font-display text-base font-bold text-ink">
                   {broj(r.kolicina)} <span className="text-sm font-semibold text-muted">{r.jedinica}</span>
                 </td>

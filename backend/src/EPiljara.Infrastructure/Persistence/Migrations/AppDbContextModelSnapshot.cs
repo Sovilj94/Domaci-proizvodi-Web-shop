@@ -1152,6 +1152,55 @@ namespace EPiljara.Infrastructure.Persistence.Migrations
                     b.ToTable("OrderItems");
                 });
 
+            modelBuilder.Entity("EPiljara.Domain.Entities.OstatakRobe", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Godina")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Jedinica")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)");
+
+                    b.Property<decimal>("Kolicina")
+                        .HasPrecision(12, 3)
+                        .HasColumnType("numeric(12,3)");
+
+                    b.Property<string>("Naziv")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<decimal>("Otpisano")
+                        .HasPrecision(12, 3)
+                        .HasColumnType("numeric(12,3)");
+
+                    b.Property<Guid>("ProductId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("ProvjerenoAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("Sedmica")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("UpisanoAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ProductId");
+
+                    b.HasIndex("Godina", "Sedmica", "ProductId")
+                        .IsUnique();
+
+                    b.ToTable("OstaciRobe");
+                });
+
             modelBuilder.Entity("EPiljara.Domain.Entities.OtkupniList", b =>
                 {
                     b.Property<Guid>("Id")
@@ -2718,6 +2767,15 @@ namespace EPiljara.Infrastructure.Persistence.Migrations
                         .IsRequired();
 
                     b.Navigation("Order");
+                });
+
+            modelBuilder.Entity("EPiljara.Domain.Entities.OstatakRobe", b =>
+                {
+                    b.HasOne("EPiljara.Domain.Entities.Product", null)
+                        .WithMany()
+                        .HasForeignKey("ProductId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("EPiljara.Domain.Entities.OtkupniList", b =>

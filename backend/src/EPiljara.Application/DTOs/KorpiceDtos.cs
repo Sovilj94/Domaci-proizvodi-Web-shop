@@ -195,13 +195,39 @@ public record PakerskaListaDto
     public decimal NabavnaVrijednost { get; init; }
     public int BezNabavneCijene { get; init; }
     public IReadOnlyList<StavkaPakerskeDto> Stavke { get; init; } = [];
+    /// <summary>
+    /// Roba koja je ostala poslije dostava PRETHODNE sedmice. Prije nego što se pošalje dalje
+    /// treba je pregledati: uredna ide u ovu sedmicu (umanjuje nabavku), neuredna se otpiše.
+    /// </summary>
+    public IReadOnlyList<OstatakPakerskeDto> Ostaci { get; init; } = [];
+}
+
+public record OstatakPakerskeDto
+{
+    public Guid Id { get; init; }
+    public Guid ProductId { get; init; }
+    public string Artikal { get; init; } = string.Empty;
+    public string Jedinica { get; init; } = "kom";
+    /// <summary>Sedmica poslije čijih dostava je roba ostala.</summary>
+    public int Godina { get; init; }
+    public int Sedmica { get; init; }
+    public decimal Kolicina { get; init; }
+    public decimal Otpisano { get; init; }
+    public decimal Upotrebljivo { get; init; }
+    /// <summary>Koliko upotrebljivog ostatka ide u narudžbe ove sedmice (ne više nego što je naručeno).</summary>
+    public decimal UNarudzbama { get; init; }
+    public DateTime? ProvjerenoAt { get; init; }
 }
 
 public record StavkaPakerskeDto
 {
     public string Artikal { get; init; } = string.Empty;
-    /// <summary>Ukupno potrebno: sadržaj korpica + Špajz.</summary>
+    /// <summary>Ukupno potrebno: sadržaj korpica + Špajz. Toliko se i pakuje.</summary>
     public decimal Kolicina { get; init; }
+    /// <summary>Dio količine koji pokriva upotrebljiv ostatak prethodne sedmice (vidi <see cref="PakerskaListaDto.Ostaci"/>).</summary>
+    public decimal OdOstatka { get; init; }
+    /// <summary>Koliko stvarno treba kupiti: <see cref="Kolicina"/> − <see cref="OdOstatka"/>. Po ovome idu otkupni listovi.</summary>
+    public decimal ZaNabavku { get; init; }
     public decimal UKorpicama { get; init; }
     public decimal USpajzu { get; init; }
     /// <summary>Trenutno stanje — već umanjeno za ono što je prodato iz Špajza.</summary>

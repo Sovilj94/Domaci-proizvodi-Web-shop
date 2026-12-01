@@ -66,6 +66,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<FiskalniRacun> FiskalniRacuni => Set<FiskalniRacun>();
     public DbSet<OtkupniList> OtkupniListovi => Set<OtkupniList>();
     public DbSet<OtkupniListStavka> OtkupniListStavke => Set<OtkupniListStavka>();
+    public DbSet<OstatakRobe> OstaciRobe => Set<OstatakRobe>();
     public DbSet<PrijavaSezone> PrijaveSezone => Set<PrijavaSezone>();
 
     /// <summary>
@@ -159,6 +160,18 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             e.Property(x => x.Naruceno).HasPrecision(12, 3);
             e.Property(x => x.Primljeno).HasPrecision(12, 3);
             e.Property(x => x.Cijena).HasPrecision(12, 2);
+        });
+
+        b.Entity<OstatakRobe>(e =>
+        {
+            e.Property(x => x.Naziv).HasMaxLength(200);
+            e.Property(x => x.Jedinica).HasConversion<string>().HasMaxLength(10);
+            e.Property(x => x.Kolicina).HasPrecision(12, 3);
+            e.Property(x => x.Otpisano).HasPrecision(12, 3);
+            e.Ignore(x => x.Upotrebljivo);
+            e.HasIndex(x => new { x.Godina, x.Sedmica, x.ProductId }).IsUnique();
+            // Artikal se briše samo meko, pa red ostatka ostaje vezan i za obrisan artikal.
+            e.HasOne<Product>().WithMany().HasForeignKey(x => x.ProductId).OnDelete(DeleteBehavior.Restrict);
         });
 
         b.Entity<Product>(e =>

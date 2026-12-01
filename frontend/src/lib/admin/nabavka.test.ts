@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { StavkaPakerske } from "@/lib/api/contracts";
-import { grupeNabavke, karticeGazdinstava, poGazdinstvu, spisakRobe, zaStampu } from "./nabavka.ts";
+import { grupeNabavke, karticeGazdinstava, nepregledaniOstaci, poGazdinstvu, spisakRobe, zaStampu } from "./nabavka.ts";
 import type { OtkupniList } from "@/lib/api/contracts";
 
 const s = (artikal: string, proizvodjac: string, kolicina: number, nabavnaCijena: number | null = null, jedinica = "kg") =>
@@ -28,6 +28,21 @@ test("jedan red po artiklu, bez obzira na proizvođača, po nazivu", () => {
       ["Paprika", 11.5, 25],
     ],
   );
+});
+
+test("ostatak prethodne sedmice umanjuje šta se kupuje i trošak, a ne pakovanje", () => {
+  const r = spisakRobe([
+    { ...s("Krompir", "A", 5, 1), zaNabavku: 3, odOstatka: 2 },
+    { ...s("Krompir", "B", 4, 1), zaNabavku: 4, odOstatka: 0 },
+  ]);
+  assert.deepEqual(r.map((x) => [x.artikal, x.kolicina, x.odOstatka, x.trosak]), [["Krompir", 7, 2, 7]]);
+});
+
+test("nepregledani ostaci: samo oni bez pregleda", () => {
+  const o = (id: string, provjerenoAt: string | null) =>
+    ({ id, productId: id, artikal: id, jedinica: "kg", godina: 2026, sedmica: 40, kolicina: 1, otpisano: 0, upotrebljivo: 1, uNarudzbama: 1, provjerenoAt });
+  assert.deepEqual(nepregledaniOstaci([o("a", null), o("b", "2026-10-01T10:00:00Z")]).map((x) => x.id), ["a"]);
+  assert.deepEqual(nepregledaniOstaci(undefined), []);
 });
 
 test("ista roba u drugoj jedinici ostaje poseban red", () => {

@@ -12,8 +12,18 @@ import { LoadingBlock } from "@/components/ui/spinner";
 import { spisakRobe } from "@/lib/admin/nabavka";
 import { PdfNabavkeDugme, SpisakNabavke } from "@/components/admin/spisak-nabavke";
 import { NabavkaGazdinstva } from "@/components/admin/nabavka-gazdinstva";
+import { OstaciPregled } from "@/components/admin/ostaci-pregled";
+import { UnosOstatkaRobe } from "@/components/admin/unos-ostatka";
 import { adminKorpiceApi } from "@/lib/api/endpoints";
 import { cn, formatDateTime, formatPrice } from "@/lib/utils";
+
+type Pogled = "gazdinstva" | "roba" | "ostatak";
+
+const POGLEDI: readonly (readonly [Pogled, string])[] = [
+  ["gazdinstva", "Po gazdinstvu"],
+  ["roba", "Po vrsti robe"],
+  ["ostatak", "Ostatak poslije dostava"],
+];
 
 const datumIsporuke = (iso: string) =>
   new Date(iso).toLocaleDateString("sr-Latn", { weekday: "long", day: "numeric", month: "numeric", timeZone: "Europe/Sarajevo" });
@@ -38,7 +48,18 @@ function Nabavka() {
   const pathname = usePathname();
   const izbor = useIzabranaSedmica();
   const izabrana = params.has("datum");
-  const [pogled, setPogled] = useState<"gazdinstva" | "roba">("gazdinstva");
+  // „Ostatak" se otvara i linkom iz zadatka (?prikaz=ostatak), pa ide kroz URL.
+  const [pogledLokalno, setPogled] = useState<"gazdinstva" | "roba">("gazdinstva");
+  const pogled: Pogled = params.get("prikaz") === "ostatak" ? "ostatak" : pogledLokalno;
+  const izaberi = (p: Pogled) => {
+    const next = new URLSearchParams(params.toString());
+    if (p === "ostatak") next.set("prikaz", "ostatak");
+    else {
+      next.delete("prikaz");
+      setPogled(p);
+    }
+    router.replace(`${pathname}?${next}`, { scroll: false });
+  };
 
   const q = useQuery({
     queryKey: izabrana ? ["admin", "korpice", "pakerska", izbor.godina, izbor.sedmica] : ["admin", "korpice", "pakerska", "nabavka"],
@@ -100,7 +121,29 @@ function Nabavka() {
               : `Predračun — narudžbe su otvorene do ${formatDateTime(d.rok)}, kupci ih do tada još mijenjaju. Otkupni listovi nastaju kad se narudžbe zaključaju.`}
           </p>
 
-          {d.stavke.length === 0 ? (
+          {/* Ostatak PRETHODNE sedmice za pregled; u prikazu „Ostatak" se upisuje ostatak OVE. */}
+          {pogled !== "ostatak" && <OstaciPregled lista={d} />}
+
+          <div className="flex w-fit flex-wrap rounded-full bg-white p-0.5 ring-1 ring-black/10 print:hidden" role="group" aria-label="Prikaz nabavke">
+            {POGLEDI.map(([k, naziv]) => (
+              <button
+                key={k}
+                type="button"
+                aria-pressed={pogled === k}
+                onClick={() => izaberi(k)}
+                className={cn(
+                  "rounded-full px-3 py-1.5 text-sm font-medium transition",
+                  pogled === k ? "bg-ink text-white" : "text-muted hover:text-ink",
+                )}
+              >
+                {naziv}
+              </button>
+            ))}
+          </div>
+
+          {pogled === "ostatak" ? (
+            <UnosOstatkaRobe godina={d.godina} sedmica={d.sedmica} />
+          ) : d.stavke.length === 0 ? (
             <EmptyState
               title="Nema šta da se nabavi"
               description={d.brojNarudzbi === 0 ? "Za ovu sedmicu nema nijedne narudžbe." : "Narudžbe ove sedmice nemaju robe za nabavku."}
@@ -122,26 +165,6 @@ function Nabavka() {
                   icon={<ShoppingBag className="h-4 w-4" />}
                   accent="blue"
                 />
-              </div>
-
-              <div className="flex rounded-full bg-white p-0.5 ring-1 ring-black/10 w-fit print:hidden" role="group" aria-label="Prikaz nabavke">
-                {([
-                  ["gazdinstva", "Po gazdinstvu"],
-                  ["roba", "Po vrsti robe"],
-                ] as const).map(([k, naziv]) => (
-                  <button
-                    key={k}
-                    type="button"
-                    aria-pressed={pogled === k}
-                    onClick={() => setPogled(k)}
-                    className={cn(
-                      "rounded-full px-3 py-1.5 text-sm font-medium transition",
-                      pogled === k ? "bg-ink text-white" : "text-muted hover:text-ink",
-                    )}
-                  >
-                    {naziv}
-                  </button>
-                ))}
               </div>
 
               {pogled === "gazdinstva" ? <NabavkaGazdinstva lista={d} /> : <SpisakNabavke redovi={redovi} />}

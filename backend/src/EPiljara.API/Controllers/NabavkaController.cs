@@ -24,6 +24,24 @@ public class NabavkaController : ApiControllerBase
     [HttpPut("admin/otkupni-listovi/{id:guid}/primljeno")]
     public async Task<IActionResult> UnesiPrimljeno(Guid id, [FromBody] UnesiPrimljenoInput input) =>
         Envelope(await Mediator.Send(new UnesiPrimljenoCommand(id, input)));
+
+    /// <summary>Ostatak robe poslije dostava sedmice: redovi nabavke te sedmice sa predlogom.</summary>
+    [HttpGet("admin/ostatak-robe")]
+    public async Task<IActionResult> Ostatak([FromQuery] int godina, [FromQuery] int sedmica) =>
+        Envelope(await Mediator.Send(new GetUnosOstatkaQuery(godina, sedmica)));
+
+    [HttpPut("admin/ostatak-robe")]
+    public async Task<IActionResult> SacuvajOstatak([FromQuery] int godina, [FromQuery] int sedmica,
+        [FromBody] SacuvajOstatakInput input) =>
+        Envelope(await Mediator.Send(new SacuvajOstatakCommand(godina, sedmica, input)));
+
+    /// <summary>Pregled ostatka pred dalju distribuciju: uredno (otpisano 0) ili otpis dijela/cijelog.</summary>
+    [HttpPut("admin/ostatak-robe/{id:guid}/pregled")]
+    public async Task<IActionResult> PregledajOstatak(Guid id, [FromBody] PregledOstatkaInput input)
+    {
+        await Mediator.Send(new PregledajOstatakCommand(id, input));
+        return NoContent();
+    }
 }
 
 public record NapraviOtkupneListoveRequest(int Godina, int Sedmica);

@@ -526,6 +526,16 @@ Spec: `docs/superpowers/specs/2026-11-25-narudzbe-bez-odobravanja-nabavka-design
   „Osvježi količine" je dozvoljeno samo dok nijedna stavka nema `Primljeno` (409 `otkupni_list_primljen`).
   Unos primljenog je samo evidencija — ne mijenja stanje ni narudžbe. Novo mjesto koje mijenja zaključanu
   narudžbu mora takođe označiti listove zastarjelim.
+- **Ostatak robe poslije dostava (`OstatakRobe`, `Features/Nabavka/OstaciRobe.cs`)** — robu ne
+  skladištimo, svake sedmice se nabavlja svježe. Kad se sve razveze, admin upiše šta je ostalo
+  (Nabavka → „Ostatak poslije dostava", predlog = primljeno + od ranije − isporučeno). Jedan red po
+  `(Godina, Sedmica, ProductId)` za isporučenu sedmicu; važi samo za SLJEDEĆU sedmicu. U njenoj pakerskoj
+  listi `PakerskaListaDto.Ostaci` traže pregled (uredno / otpis dijela — `Otpisano`, `ProvjerenoAt`), a
+  upotrebljivo (`Kolicina − Otpisano`) pokriva dio narudžbi: `StavkaPakerskeDto.OdOstatka`,
+  `ZaNabavku = Kolicina − OdOstatka`. **Pakuje se `Kolicina`, kupuje se `ZaNabavku`** — otkupni listovi,
+  `NabavnaVrijednost` i spisak nabavke (`spisakRobe`) idu po `ZaNabavku`. Upis ili pregled ostatka označava
+  otkupne listove sljedeće sedmice zastarjelim. Ostatak ne dira `Product.Stock`. Admin zadaci podsjećaju na
+  upis (sedmica razvezena — sve Delivered/FailedDelivery) i na pregled.
 - **Podaci gazdinstva za otkupni list** (`Producer.NosilacIme/Bpg/Jmbg/Adresa/ZiroRacun/Banka`) idu samo
   kroz `AdminProducerDto` (`GET /admin/producers`); javni `ProducerDto` ih nema (test to provjerava).
   Gazdinstvo sa otkupnim listom se ne briše (`producer_in_use`). PDF (`lib/admin/otkupni-list-pdf.ts`)

@@ -51,6 +51,10 @@ export function dokumentNabavke(d: PakerskaLista, redovi: RedNabavke[]): TDocume
                   text: [
                     r.artikalObrisan ? `${r.artikal} (provjeriti)` : r.artikal,
                     ...(r.kategorija && r.kategorija !== g.naziv ? [{ text: `  ${r.kategorija}`, fontSize: 8, color: "#888888" }] : []),
+                    // Ostatak prošle sedmice pokriva dio narudžbi — prije distribucije pregledati.
+                    ...(r.odOstatka > 0
+                      ? [{ text: `\n+ ${broj(r.odOstatka)} ${r.jedinica} iz ostatka — pregledati robu`, fontSize: 8, color: "#a15c00" }]
+                      : []),
                   ],
                 },
                 { text: broj(r.kolicina), alignment: "right" as const, bold: true },

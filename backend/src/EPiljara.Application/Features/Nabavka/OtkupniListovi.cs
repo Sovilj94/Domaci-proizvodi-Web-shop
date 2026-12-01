@@ -40,7 +40,8 @@ public static class OtkupniListPravila
         var lista = await new GetPakerskaListaHandler(db, opcije)
             .Handle(new GetPakerskaListaQuery(godina, sedmica), ct);
         return lista.Stavke
-            .Where(s => s.ProizvodjacId is not null && s.Kolicina > 0)
+            // Kupuje se ono što ostatak prethodne sedmice ne pokriva (vidi OstatakRobe).
+            .Where(s => s.ProizvodjacId is not null && s.ZaNabavku > 0)
             .GroupBy(s => s.ProizvodjacId!.Value)
             .ToDictionary(g => g.Key, g => g.ToList());
     }
@@ -54,7 +55,7 @@ public static class OtkupniListPravila
                 ProductId = r.ProductId,
                 Naziv = r.Artikal,
                 Jedinica = UnitExtensions.ParseUnit(r.Jedinica),
-                Naruceno = r.Kolicina,
+                Naruceno = r.ZaNabavku,
                 Cijena = r.NabavnaCijena is > 0 ? r.NabavnaCijena : null,
                 Redoslijed = i + 1,
             })

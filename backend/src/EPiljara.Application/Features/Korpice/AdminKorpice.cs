@@ -498,12 +498,23 @@ public class GetPakerskaListaHandler(IAppDbContext db, IOptions<KorpiceOpcije> o
             .GroupBy(x => x.ProductId)
             .ToDictionary(g => g.Key, g => g.First());
 
+        // Ostatak poslije dostava prethodne sedmice: upotrebljivi dio pokriva dio ove sedmice,
+        // pa se toliko manje kupuje. Pakuje se i dalje puna količina.
+        var (gPrije, sPrije) = SedmicaHelper.Pomjeri(godina, sedmica, -1);
+        var ostaci = await db.OstaciRobe.AsNoTracking()
+            .Where(o => o.Godina == gPrije && o.Sedmica == sPrije && o.Kolicina > 0)
+            .ToListAsync(ct);
+        var upotrebljivo = ostaci.GroupBy(o => o.ProductId).ToDictionary(g => g.Key, g => g.Sum(o => o.Upotrebljivo));
+        decimal Pokriva(Guid id, decimal kolicina) => Math.Min(upotrebljivo.GetValueOrDefault(id), kolicina);
+
         var stavke = uKorpicama.Keys.Union(uSpajzu.Keys)
             .Select(id =>
             {
                 artikli.TryGetValue(id, out var p);
                 var prvi = snapshot[id];
                 var korpice = uKorpicama.GetValueOrDefault(id);
+                var ukupno = korpice + uSpajzu.GetValueOrDefault(id);
+                var odOstatka = Pokriva(id, ukupno);
                 // Stock je već umanjen za Špajz (skida se pri narudžbi), a za sadržaj korpica
                 // nije (vidi Zalihe) — pa nabaviti treba samo ono što korpice traže preko stanja.
                 var naStanju = p is null ? 0m : Math.Max(0m, p.Stock);
@@ -515,7 +526,9 @@ public class GetPakerskaListaHandler(IAppDbContext db, IOptions<KorpiceOpcije> o
                     Kategorija = kategorija,
                     Grupa = uKorpici ? kategorija : GrupaSpajz,
                     RedGrupe = uKorpici ? redKategorije[p!.CategoryId] : int.MaxValue,
-                    Kolicina = korpice + uSpajzu.GetValueOrDefault(id),
+                    Kolicina = ukupno,
+                    OdOstatka = odOstatka,
+                    ZaNabavku = ukupno - odOstatka,
                     UKorpicama = korpice,
                     USpajzu = uSpajzu.GetValueOrDefault(id),
                     NaStanju = naStanju,
@@ -544,9 +557,31 @@ public class GetPakerskaListaHandler(IAppDbContext db, IOptions<KorpiceOpcije> o
             Isporuka = isporuka,
             Zakljucena = DateTime.UtcNow > rok,
             Stavke = stavke,
+            // Trošak onoga što se stvarno kupuje — ostatak je već plaćen prošle sedmice.
             NabavnaVrijednost = Math.Round(
-                stavke.Where(s => s.NabavnaCijena is > 0).Sum(s => s.Kolicina * s.NabavnaCijena!.Value), 2),
+                stavke.Where(s => s.NabavnaCijena is > 0).Sum(s => s.ZaNabavku * s.NabavnaCijena!.Value), 2),
             BezNabavneCijene = stavke.Count(s => s.NabavnaCijena is not > 0),
+            Ostaci = ostaci
+                .OrderBy(o => o.Naziv, StringComparer.Create(new System.Globalization.CultureInfo("sr-Latn"), true))
+                .Select(o =>
+                {
+                    var kolicina = stavke.FirstOrDefault(s => s.ProductId == o.ProductId)?.Kolicina ?? 0m;
+                    return new OstatakPakerskeDto
+                    {
+                        Id = o.Id,
+                        ProductId = o.ProductId,
+                        Artikal = artikli.GetValueOrDefault(o.ProductId)?.Name ?? o.Naziv,
+                        Jedinica = o.Jedinica.ToApi(),
+                        Godina = o.Godina,
+                        Sedmica = o.Sedmica,
+                        Kolicina = o.Kolicina,
+                        Otpisano = o.Otpisano,
+                        Upotrebljivo = o.Upotrebljivo,
+                        UNarudzbama = Pokriva(o.ProductId, kolicina),
+                        ProvjerenoAt = o.ProvjerenoAt,
+                    };
+                })
+                .ToList(),
         };
     }
 }
