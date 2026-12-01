@@ -1,10 +1,9 @@
 "use client";
 
 import { Suspense } from "react";
-import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
-import { CalendarRange, ChevronLeft, ChevronRight, Printer, Receipt, Target } from "lucide-react";
+import { ChevronLeft, ChevronRight, Printer } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { LoadingBlock } from "@/components/ui/spinner";
@@ -63,6 +62,9 @@ function Poslovanje() {
     queryFn: () => adminApi.poslovanje(g, m),
   });
   const d = q.data;
+  // Isti mjesec prošle godine se poredi samo kad je tada bilo isporuka — inače bi svaka strelica bila „novo".
+  const laniIma = !!d && d.proslaGodina.brojNarudzbi > 0;
+  const laniTekst = "od istog mjeseca lani";
 
   function idi(pomak: number) {
     if (!d) return;
@@ -86,21 +88,6 @@ function Poslovanje() {
           <Button variant="secondary" size="sm" onClick={() => idi(1)} disabled={!d} aria-label="Sljedeći mjesec">
             <ChevronRight className="h-4 w-4" />
           </Button>
-          <Link href={`/admin/poslovanje/godina${d ? `?godina=${d.godina}` : ""}`}>
-            <Button variant="secondary" size="sm">
-              <CalendarRange className="h-4 w-4" /> Godina
-            </Button>
-          </Link>
-          <Link href={`/admin/poslovanje/troskovi${d ? `?godina=${d.godina}&mjesec=${d.mjesec}` : ""}`}>
-            <Button variant="secondary" size="sm">
-              <Receipt className="h-4 w-4" /> Troškovi
-            </Button>
-          </Link>
-          <Link href="/admin/poslovanje/plan">
-            <Button variant="secondary" size="sm">
-              <Target className="h-4 w-4" /> Plan
-            </Button>
-          </Link>
           <Button variant="secondary" size="sm" onClick={() => window.print()} disabled={!d}>
             <Printer className="h-4 w-4" /> Štampaj
           </Button>
@@ -118,50 +105,62 @@ function Poslovanje() {
         />
       ) : (
         <>
-          {d.prihod.procjena && (
-            <p className="rounded-card bg-honey-100 px-4 py-3 text-sm font-medium text-honey-700">
-              Procjena: dio narudžbi je stariji od pamćenja nabavne cijene, pa je zarada računata po današnjim
-              nabavnim cijenama.
-            </p>
-          )}
-          {d.prihod.bezNabavneCijene > 0 && (
-            <p className="rounded-card bg-red-50 px-4 py-3 text-sm font-medium text-red-700">
-              {d.prihod.bezNabavneCijene} stavki nema nabavnu cijenu — nisu u trošku, pa je zarada prikazana veća
-              nego što jeste.
-            </p>
+          {(d.prihod.procjena || d.prihod.bezNabavneCijene > 0) && (
+            <div
+              className={
+                d.prihod.bezNabavneCijene > 0
+                  ? "rounded-card bg-red-50 px-4 py-3 text-sm font-medium text-red-700"
+                  : "rounded-card bg-honey-100 px-4 py-3 text-sm font-medium text-honey-700"
+              }
+            >
+              <p className="font-semibold">Zarada nije sasvim tačna:</p>
+              <ul className="mt-1 list-disc space-y-0.5 pl-5">
+                {d.prihod.bezNabavneCijene > 0 && (
+                  <li>
+                    {d.prihod.bezNabavneCijene} stavki nema nabavnu cijenu — nisu u trošku, pa je zarada veća nego što
+                    jeste. Upiši nabavne cijene u Proizvodima.
+                  </li>
+                )}
+                {d.prihod.procjena && (
+                  <li>Dio narudžbi je stariji od pamćenja nabavne cijene — za njih je uzeta današnja nabavna cijena.</li>
+                )}
+              </ul>
+            </div>
           )}
 
-          <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3 2xl:grid-cols-6">
-            <KarticaPoslovanja label="Neto prihod" vrijednost={formatPrice(d.prihod.neto)} sada={d.prihod.neto} prije={d.prethodni.neto} />
+          {/* Četiri glavna broja; poređenje sa prošlim mjesecom i sa istim mjesecom prošle godine (sezona). */}
+          <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
             <KarticaPoslovanja
-              label="Zarada"
+              label="Neto prihod"
+              vrijednost={formatPrice(d.prihod.neto)}
+              sada={d.prihod.neto}
+              prije={d.prethodni.neto}
+              lani={laniIma ? d.proslaGodina.neto : undefined}
+              laniTekst={laniTekst}
+            />
+            <KarticaPoslovanja
+              label="Zarada na robi"
               vrijednost={`${formatPrice(d.prihod.zarada)} · ${procenat(d.prihod.marza)}`}
               sada={d.prihod.zarada}
               prije={d.prethodni.zarada}
+              lani={laniIma ? d.proslaGodina.zarada : undefined}
+              laniTekst={laniTekst}
             />
             <KarticaPoslovanja
               label="Dobit"
               vrijednost={`${formatPrice(d.troskovi.dobit)} · ${procenat(d.troskovi.marzaDobiti)}`}
               sada={d.troskovi.dobit}
               prije={d.prethodniTroskovi.dobit}
+              lani={laniIma ? d.proslaGodinaTroskovi.dobit : undefined}
+              laniTekst={laniTekst}
             />
             <KarticaPoslovanja
               label="Narudžbe"
               vrijednost={String(d.prihod.brojNarudzbi)}
               sada={d.prihod.brojNarudzbi}
               prije={d.prethodni.brojNarudzbi}
-            />
-            <KarticaPoslovanja
-              label="Prosječna narudžba"
-              vrijednost={formatPrice(d.prihod.prosjecnaNarudzba)}
-              sada={d.prihod.prosjecnaNarudzba}
-              prije={d.prethodni.prosjecnaNarudzba}
-            />
-            <KarticaPoslovanja
-              label="Aktivni kupci"
-              vrijednost={String(d.kupci.aktivni)}
-              sada={d.kupci.aktivni}
-              prije={d.kupci.aktivniPrethodni}
+              lani={laniIma ? d.proslaGodina.brojNarudzbi : undefined}
+              laniTekst={laniTekst}
             />
           </div>
 
@@ -173,6 +172,7 @@ function Poslovanje() {
                 { stavka: "Dostava naplaćena", iznos: formatPrice(d.prihod.dostava) },
                 { stavka: "Promo popusti", iznos: `− ${formatPrice(d.prihod.promoPopust)}` },
                 { stavka: "Neto prihod", iznos: formatPrice(d.prihod.neto) },
+                { stavka: "Prosječna narudžba", iznos: formatPrice(d.prihod.prosjecnaNarudzba) },
                 { stavka: "Nabavni trošak robe", iznos: formatPrice(d.prihod.nabavno) },
                 { stavka: "Zarada na robi", iznos: `${formatPrice(d.prihod.zarada)} (${procenat(d.prihod.marza)})` },
                 {
@@ -220,8 +220,14 @@ function Poslovanje() {
             <p className="text-xs text-muted">Artikli iz korpica su uračunati po cijeni iz korpice, zajedno sa Špajzom.</p>
           </Odjeljak>
 
-          <Odjeljak naslov="Kupci">
-            <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+          <Odjeljak naslov="Kupci" otvoren={false}>
+            <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-5">
+              <KarticaPoslovanja
+                label="Aktivni kupci"
+                vrijednost={String(d.kupci.aktivni)}
+                sada={d.kupci.aktivni}
+                prije={d.kupci.aktivniPrethodni}
+              />
               <KarticaPoslovanja label="Novi / povratni" vrijednost={`${d.kupci.novi} / ${d.kupci.povratni}`} />
               <KarticaPoslovanja
                 label="Zadržavanje"
@@ -251,7 +257,7 @@ function Poslovanje() {
             />
           </Odjeljak>
 
-          <Odjeljak naslov="Pretplate">
+          <Odjeljak naslov="Pretplate" otvoren={false}>
             <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
               <KarticaPoslovanja label="Aktivne na kraju mjeseca" vrijednost={String(d.pretplate.aktivneNaKraju)} />
               <KarticaPoslovanja label="Nove / otkazane" vrijednost={`${d.pretplate.nove} / ${d.pretplate.otkazane}`} />
@@ -271,7 +277,7 @@ function Poslovanje() {
             />
           </Odjeljak>
 
-          <Odjeljak naslov="Dostava i kvalitet">
+          <Odjeljak naslov="Dostava i kvalitet" otvoren={false}>
             <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3">
               <KarticaPoslovanja
                 label="Uspješnost isporuke"
@@ -300,7 +306,7 @@ function Poslovanje() {
             />
           </Odjeljak>
 
-          <Odjeljak naslov="Gazdinstva" opis="Koliko je robe uzeto od kog gazdinstva, po nabavnoj cijeni.">
+          <Odjeljak naslov="Gazdinstva" otvoren={false} opis="Koliko je robe uzeto od kog gazdinstva, po nabavnoj cijeni.">
             {d.gazdinstva.length === 0 ? (
               <p className="text-sm text-muted">Nema podataka za ovaj mjesec.</p>
             ) : (

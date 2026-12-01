@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
-import { ChartColumn, Printer, TriangleAlert } from "lucide-react";
+import { Printer, TriangleAlert } from "lucide-react";
 import { KarticaPoslovanja } from "@/components/admin/poslovanje/kartica-poslovanja";
 import { Odjeljak } from "@/components/admin/poslovanje/odjeljak";
 import { Tabela } from "@/components/admin/poslovanje/tabela";
@@ -58,11 +58,6 @@ export default function PlanPoslovanjaPage() {
           </p>
         </div>
         <div className="flex gap-2 print:hidden">
-          <Link href="/admin/poslovanje">
-            <Button variant="secondary" size="sm">
-              <ChartColumn className="h-4 w-4" /> Poslovanje
-            </Button>
-          </Link>
           <Button variant="secondary" size="sm" onClick={() => window.print()} disabled={!d}>
             <Printer className="h-4 w-4" /> Štampaj
           </Button>

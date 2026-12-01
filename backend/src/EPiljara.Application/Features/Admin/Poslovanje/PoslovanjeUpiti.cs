@@ -27,7 +27,9 @@ public class GetPoslovanjeHandler(IAppDbContext db, IOptions<KorpiceOpcije> opci
         var ove = PoslovanjeKalendar.SedmiceMjeseca(godina, mjesec, dan);
         var prosle = PoslovanjeKalendar.SedmiceMjeseca(pg, pm, dan);
 
-        var narudzbe = await PoslovanjePodaci.NarudzbeAsync(db, [.. ove, .. prosle], ct);
+        var lani = PoslovanjeKalendar.SedmiceMjeseca(godina - 1, mjesec, dan);
+        var narudzbe = await PoslovanjePodaci.NarudzbeAsync(db, [.. ove, .. prosle, .. lani], ct);
+        var laniIsporucene = PoslovanjeRacun.Isporucene(narudzbe.Where(o => lani.Contains((o.Godina, o.Sedmica)))).ToList();
         var uMjesecu = narudzbe.Where(o => ove.Contains((o.Godina, o.Sedmica))).ToList();
         var uProslom = narudzbe.Where(o => prosle.Contains((o.Godina, o.Sedmica))).ToList();
         var isporucene = PoslovanjeRacun.Isporucene(uMjesecu).ToList();
@@ -38,6 +40,9 @@ public class GetPoslovanjeHandler(IAppDbContext db, IOptions<KorpiceOpcije> opci
         var prethodni = racun.Prihod(prosleIsporucene);
         var troskovi = await PoslovanjePodaci.TroskoviAsync(
             db, new DateOnly(pg, pm, 1), new DateOnly(godina, mjesec, 1).AddMonths(1), ct);
+        var laniPrihod = racun.Prihod(laniIsporucene);
+        var laniTroskovi = await PoslovanjePodaci.TroskoviAsync(
+            db, new DateOnly(godina - 1, mjesec, 1), new DateOnly(godina - 1, mjesec, 1).AddMonths(1), ct);
         return new PoslovanjeMjesecaDto
         {
             Godina = godina,
@@ -46,6 +51,8 @@ public class GetPoslovanjeHandler(IAppDbContext db, IOptions<KorpiceOpcije> opci
             Prethodni = prethodni,
             Troskovi = racun.Troskovi(godina, mjesec, isporucene, prihod, troskovi),
             PrethodniTroskovi = racun.Troskovi(pg, pm, prosleIsporucene, prethodni, troskovi),
+            ProslaGodina = laniPrihod,
+            ProslaGodinaTroskovi = racun.Troskovi(godina - 1, mjesec, laniIsporucene, laniPrihod, laniTroskovi),
             Kupci = racun.Kupci(
                 isporucene, prosleIsporucene,
                 await PoslovanjePodaci.PrviMjeseciAsync(db, dan, ct),
@@ -121,6 +128,63 @@ public class GetPoslovanjeGodinaHandler(IAppDbContext db, IOptions<KorpiceOpcije
                 .Select(kv => new SezonaKategorijeDto { Kategorija = kv.Key, Mjeseci = kv.Value.Select(x => Math.Round(x, 2)).ToList() })
                 .OrderByDescending(s => s.Mjeseci.Sum()).ThenBy(s => s.Kategorija)
                 .ToList(),
+        };
+    }
+}
+
+/// <summary>
+/// Zadnjih <paramref name="Broj"/> sedmica čija je isporuka počela (prvi dan isporuke ≤ sada), od najstarije.
+/// Sedmica prije isporuke nije u nizu — njen prihod bi bio lažna nula.
+/// </summary>
+public record GetPoslovanjeSedmiceQuery(int Broj = 12, DateTime? Sada = null) : IRequest<PoslovanjeSedmicaDto>;
+
+public class GetPoslovanjeSedmiceHandler(IAppDbContext db, IOptions<KorpiceOpcije> opcije)
+    : IRequestHandler<GetPoslovanjeSedmiceQuery, PoslovanjeSedmicaDto>
+{
+    public async Task<PoslovanjeSedmicaDto> Handle(GetPoslovanjeSedmiceQuery q, CancellationToken ct)
+    {
+        var broj = Math.Clamp(q.Broj, 1, 53);
+        var sada = q.Sada ?? DateTime.UtcNow;
+        var (dan, vrijemeOd, _) = await SedmicaHelper.UcitajRokAsync(db, opcije.Value, ct);
+
+        var zadnja = SedmicaHelper.Tekuca(sada);
+        while (SedmicaHelper.DatumIsporuke(zadnja.Godina, zadnja.Sedmica, dan, vrijemeOd) > sada)
+            zadnja = SedmicaHelper.Pomjeri(zadnja.Godina, zadnja.Sedmica, -1);
+        var sedmice = Enumerable.Range(0, broj)
+            .Select(i => SedmicaHelper.Pomjeri(zadnja.Godina, zadnja.Sedmica, i - broj + 1))
+            .ToList();
+
+        // Kraj sedmice = kraj ZADNJEG termina (isto pravilo kao OznaciNeisporucene); bez termina — sama isporuka.
+        var termini = await db.DeliverySlots.Select(s => new { s.DayOfWeek, s.TimeTo }).ToListAsync(ct);
+        DateTime Kraj(int g, int s) => termini.Count == 0
+            ? SedmicaHelper.DatumIsporuke(g, s, dan, vrijemeOd)
+            : termini.Max(t => SedmicaHelper.DatumIsporuke(g, s, (DayOfWeek)t.DayOfWeek, t.TimeTo));
+
+        var narudzbe = PoslovanjeRacun.Isporucene(await PoslovanjePodaci.NarudzbeAsync(db, sedmice, ct)).ToList();
+        var katalog = await PoslovanjePodaci.KatalogAsync(db, ct);
+        var racun = new PoslovanjeRacun(katalog);
+
+        return new PoslovanjeSedmicaDto
+        {
+            Sedmice = sedmice.Select(w =>
+            {
+                var uSedmici = narudzbe.Where(o => o.Godina == w.Godina && o.Sedmica == w.Sedmica).ToList();
+                var prihod = racun.Prihod(uSedmici);
+                var stavke = uSedmici.SelectMany(o => o.Items).ToList();
+                return new SedmicaPoslovanjaDto
+                {
+                    Godina = w.Godina,
+                    Sedmica = w.Sedmica,
+                    Isporuka = SedmicaHelper.DatumIsporuke(w.Godina, w.Sedmica, dan, vrijemeOd),
+                    Narudzbi = prihod.BrojNarudzbi,
+                    Korpica = (int)stavke.Where(i => PoslovanjeRacun.JeKorpica(i, katalog)).Sum(i => i.Quantity),
+                    Spajz = stavke.Where(i => !PoslovanjeRacun.JeKorpica(i, katalog)).Sum(i => i.Quantity * i.UnitPrice),
+                    Neto = prihod.Neto,
+                    Zarada = prihod.Zarada,
+                    ProsjecnaNarudzba = prihod.ProsjecnaNarudzba,
+                    UToku = sada < Kraj(w.Godina, w.Sedmica),
+                };
+            }).ToList(),
         };
     }
 }

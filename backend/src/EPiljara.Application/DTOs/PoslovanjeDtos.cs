@@ -16,6 +16,37 @@ public record PoslovanjeMjesecaDto
     public TroskoviDto Troskovi { get; init; } = new();
     /// <summary>Troškovi i dobit prošlog mjeseca — za ▲/▼ na kartici „Dobit".</summary>
     public TroskoviDto PrethodniTroskovi { get; init; } = new();
+    /// <summary>Isti mjesec prošle godine — sezona se poredi sa sezonom (nula narudžbi = nema poređenja).</summary>
+    public PrihodDto ProslaGodina { get; init; } = new();
+    public TroskoviDto ProslaGodinaTroskovi { get; init; } = new();
+}
+
+/// <summary>Jedna sedmica isporuke: prihod samo od isporučenih narudžbi, kao na mjesecu.</summary>
+public record SedmicaPoslovanjaDto
+{
+    public int Godina { get; init; }
+    public int Sedmica { get; init; }
+    /// <summary>Prvi dan isporuke te sedmice (UTC).</summary>
+    public DateTime Isporuka { get; init; }
+    public int Narudzbi { get; init; }
+    /// <summary>Broj korpica (komada) u isporučenim narudžbama.</summary>
+    public int Korpica { get; init; }
+    /// <summary>Prihod od Špajza — stavki van korpica.</summary>
+    public decimal Spajz { get; init; }
+    public decimal Neto { get; init; }
+    public decimal Zarada { get; init; }
+    public decimal ProsjecnaNarudzba { get; init; }
+    /// <summary>
+    /// Isporuke još traju (do kraja zadnjeg termina sedmice) — brojevi nisu konačni i ne porede se sa
+    /// cijelom sedmicom.
+    /// </summary>
+    public bool UToku { get; init; }
+}
+
+/// <summary>Zadnjih N sedmica čija je isporuka počela, od najstarije.</summary>
+public record PoslovanjeSedmicaDto
+{
+    public IReadOnlyList<SedmicaPoslovanjaDto> Sedmice { get; init; } = [];
 }
 
 /// <summary>Troškovi mjeseca i dobit (neto − nabavno − troškovi). Spec: 2026-11-04-troskovi-design.md.</summary>

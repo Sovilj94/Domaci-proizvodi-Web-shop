@@ -238,6 +238,24 @@ public class PoslovanjePrihodTests
         var ex = await Assert.ThrowsAsync<EPiljara.Domain.Common.DomainException>(() => p.MjesecAsync(13));
         Assert.Equal("mjesec_neispravan", ex.Code);
     }
+
+    /// <summary>Isti mjesec prošle godine — za poređenje sezone (oktobar 2025 = sedmice 40–44/2025).</summary>
+    [Fact]
+    public async Task Isti_mjesec_prosle_godine_za_poredjenje()
+    {
+        using var p = await PoslovanjePodaciTest.NapraviAsync();
+        await p.NarudzbaAsync(41, OrderStatus.Delivered, jaja: 10, godina: 2025);      // oktobar 2025
+        await p.NarudzbaAsync(36, OrderStatus.Delivered, krompirKg: 9, godina: 2025);  // septembar 2025
+        await p.NarudzbaAsync(41, OrderStatus.Delivered, krompirKg: 3);               // oktobar 2026
+
+        var d = await p.MjesecAsync(10);
+
+        Assert.Equal(6m, d.Prihod.Neto);
+        Assert.Equal(5m, d.ProslaGodina.Neto);
+        Assert.Equal(1, d.ProslaGodina.BrojNarudzbi);
+        Assert.Equal(2m, d.ProslaGodina.Zarada);
+        Assert.Equal(d.ProslaGodina.Zarada - d.ProslaGodinaTroskovi.Ukupno, d.ProslaGodinaTroskovi.Dobit);
+    }
 }
 
 public class PoslovanjeKupciTests

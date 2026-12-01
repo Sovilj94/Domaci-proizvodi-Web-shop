@@ -553,6 +553,30 @@ export interface PoslovanjeMjeseca {
   gazdinstva: GazdinstvoAnalitike[];
   troskovi: TroskoviPoslovanja;
   prethodniTroskovi: TroskoviPoslovanja;
+  /** Isti mjesec prošle godine; `brojNarudzbi` 0 = nema s čim porediti. */
+  proslaGodina: PrihodPoslovanja;
+  proslaGodinaTroskovi: TroskoviPoslovanja;
+}
+
+/** Sedmica isporuke — prihod samo od isporučenih narudžbi. */
+export interface SedmicaPoslovanja {
+  godina: number;
+  sedmica: number;
+  /** Prvi dan isporuke (ISO, UTC). */
+  isporuka: string;
+  narudzbi: number;
+  korpica: number;
+  /** Prihod od Špajza (KM). */
+  spajz: number;
+  neto: number;
+  zarada: number;
+  prosjecnaNarudzba: number;
+  /** Isporuke još traju — brojevi nisu konačni. */
+  uToku: boolean;
+}
+
+export interface PoslovanjeSedmica {
+  sedmice: SedmicaPoslovanja[];
 }
 
 export interface VrstaTroskaMjeseca { vrsta: string; jeGorivo: boolean; jednokratni: number; ponavljajuci: number; iznos: number }

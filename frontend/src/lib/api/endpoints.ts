@@ -189,6 +189,7 @@ import type {
   ReceptInput,
   PoslovanjeGodine,
   PoslovanjeMjeseca,
+  PoslovanjeSedmica,
   FiskalnaPodesavanja,
   FiskalniPregled,
   FiskalniRacun,
@@ -607,6 +608,8 @@ export const adminApi = {
     apiFetch<PoslovanjeMjeseca>("/admin/poslovanje", { query: godina && mjesec ? { godina, mjesec } : {} }).then((r) => r.data),
   planPoslovanja: (narudzbi: number, godina: number, mjesec: number, dodatno: number) =>
     apiFetch<PlanPoslovanja>("/admin/poslovanje/plan", { query: { narudzbi, godina, mjesec, dodatno } }).then((r) => r.data),
+  poslovanjeSedmice: (broj = 12) =>
+    apiFetch<PoslovanjeSedmica>("/admin/poslovanje/sedmice", { query: { broj } }).then((r) => r.data),
   poslovanjeGodina: (godina?: number) =>
     apiFetch<PoslovanjeGodine>("/admin/poslovanje/godina", { query: godina ? { godina } : {} }).then((r) => r.data),
 
