@@ -473,6 +473,9 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             e.Property(x => x.ContentType).HasMaxLength(50).IsRequired();
             e.Property(x => x.Podaci).IsRequired();
             e.HasIndex(x => x.Kljuc).IsUnique();
+            // Proizvod se nikad ne briše fizički (meko brisanje), pa veza ne treba kaskadu.
+            e.HasOne<Product>().WithMany().HasForeignKey(x => x.ProductId).OnDelete(DeleteBehavior.SetNull);
+            e.HasIndex(x => x.ProductId);
         });
 
         b.Entity<Podesavanja>(e =>

@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { AdminLadica } from "@/components/admin/admin-ladica";
 import { SlikaPolje } from "@/components/admin/slika-polje";
+import { IstorijaSlika } from "@/components/admin/istorija-slika";
 import { Button } from "@/components/ui/button";
 import { Field, Input, Select, Textarea } from "@/components/ui/field";
 import { useToast } from "@/components/ui/toast";
@@ -127,6 +128,7 @@ export function ProductForm({
     mutationFn: (body: ProductInput) =>
       product ? adminApi.updateProduct(product.id, body) : adminApi.createProduct(body),
     onSuccess: () => {
+      // Pokriva i istoriju slika (["admin", "products", id, "slike"]).
       qc.invalidateQueries({ queryKey: ["admin", "products"] });
       qc.invalidateQueries({ queryKey: ["products"] });
       qc.invalidateQueries({ queryKey: ["categories"] });
@@ -157,8 +159,9 @@ export function ProductForm({
       description: form.description,
       nazivEn: form.nazivEn || undefined,
       opisEn: form.opisEn || undefined,
-      imageUrl: form.imageUrl || undefined,
-      izrezUrl: form.izrezUrl || undefined,
+      // Prazno polje uklanja sliku (server je čuva u istoriji proizvoda).
+      imageUrl: form.imageUrl.trim(),
+      izrezUrl: form.izrezUrl.trim(),
       isAvailable: form.isAvailable,
       isFeatured: form.isFeatured,
       mozeUKorpicu: form.mozeUKorpicu,
@@ -302,19 +305,39 @@ export function ProductForm({
           <Textarea value={form.opisEn} onChange={(e) => setForm({ ...form, opisEn: e.target.value })} />
         </Field>
 
-        <SlikaPolje
-          label="Slika (opcionalno)"
-          folder="products"
-          value={form.imageUrl}
-          onChange={(imageUrl) => setForm((f) => ({ ...f, imageUrl }))}
-        />
+        <div>
+          <SlikaPolje
+            label="Slika (opcionalno)"
+            folder="products"
+            value={form.imageUrl}
+            onChange={(imageUrl) => setForm((f) => ({ ...f, imageUrl }))}
+          />
+          {product && (
+            <IstorijaSlika
+              productId={product.id}
+              vrsta="slika"
+              trenutna={form.imageUrl}
+              onVrati={(imageUrl) => setForm((f) => ({ ...f, imageUrl }))}
+            />
+          )}
+        </div>
 
-        <SlikaPolje
-          label="Slika bez pozadine za pločice korpica (PNG, opcionalno)"
-          folder="izrezi"
-          value={form.izrezUrl}
-          onChange={(izrezUrl) => setForm((f) => ({ ...f, izrezUrl }))}
-        />
+        <div>
+          <SlikaPolje
+            label="Slika bez pozadine za pločice korpica (PNG, opcionalno)"
+            folder="izrezi"
+            value={form.izrezUrl}
+            onChange={(izrezUrl) => setForm((f) => ({ ...f, izrezUrl }))}
+          />
+          {product && (
+            <IstorijaSlika
+              productId={product.id}
+              vrsta="izrez"
+              trenutna={form.izrezUrl}
+              onVrati={(izrezUrl) => setForm((f) => ({ ...f, izrezUrl }))}
+            />
+          )}
+        </div>
 
         <Field label="Boja pločice (opcionalno)" htmlFor="proizvod-boja" error={errors.boja?.[0]}>
           <div className="flex items-center gap-3">

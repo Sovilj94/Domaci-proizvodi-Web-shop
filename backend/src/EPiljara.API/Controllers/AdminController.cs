@@ -15,6 +15,7 @@ using EPiljara.Application.Features.Naselja;
 using EPiljara.Application.Features.Partneri;
 using EPiljara.Application.Features.Pretplate;
 using EPiljara.Application.Features.Poeni;
+using EPiljara.Application.Features.Slike;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -229,6 +230,19 @@ public class AdminController : ApiControllerBase
     [HttpDelete("admin/products/{id:guid}")]
     public async Task<IActionResult> DeleteProduct(Guid id) =>
         Envelope(await Mediator.Send(new DeleteProductCommand(id)));
+
+    /// <summary>Ranije slike proizvoda (zamijenjene ili uklonjene), najnovije prve.</summary>
+    [HttpGet("admin/products/{id:guid}/slike")]
+    public async Task<IActionResult> IstorijaSlika(Guid id) =>
+        EnvelopeList(await Mediator.Send(new GetIstorijaSlikaQuery(id)));
+
+    /// <summary>Trajno briše sliku iz istorije — odbija ako je još prikazuju stare narudžbe.</summary>
+    [HttpDelete("admin/products/{id:guid}/slike/{**kljuc}")]
+    public async Task<IActionResult> ObrisiSlikuIzIstorije(Guid id, string kljuc)
+    {
+        await Mediator.Send(new ObrisiSlikuIzIstorijeCommand(id, kljuc));
+        return NoContent();
+    }
 
     [HttpPost("admin/categories")]
     public async Task<IActionResult> CreateCategory([FromBody] CategoryInput input) =>

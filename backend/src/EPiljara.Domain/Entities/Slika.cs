@@ -15,4 +15,17 @@ public class Slika : Entity
     public byte[] Podaci { get; set; } = [];
     public int Velicina { get; set; }
     public DateTime Kreirana { get; set; } = DateTime.UtcNow;
+
+    /// <summary>
+    /// Proizvod kojem slika pripada (fotografija ili izrez). Null = slika drugog dijela sajta
+    /// (kategorija, domaćin, recept…) ili još nije bila na proizvodu.
+    /// </summary>
+    public Guid? ProductId { get; set; }
+
+    /// <summary>
+    /// Kad je slika prestala biti trenutna slika svog proizvoda (zamijenjena, uklonjena ili je
+    /// proizvod obrisan). Null = u upotrebi. Arhivirana slika se i dalje servira — stare
+    /// narudžbe je pokazuju — i čini istoriju slika proizvoda.
+    /// </summary>
+    public DateTime? ArhiviranaAt { get; set; }
 }

@@ -133,6 +133,15 @@ export interface KalendarStavka {
 
 /** Folder slike u bazi (`/slike/{folder}/…`) — prati backend `SlikePravila.Folderi`. */
 export type FolderSlike = "products" | "izrezi" | "categories" | "producers" | "korpice" | "recepti" | "izgled" | "troskovi";
+
+/** Slika iz istorije proizvoda — `vrsta` kaže u koje polje se vraća. */
+export interface SlikaIstorije {
+  url: string;
+  kljuc: string;
+  vrsta: "slika" | "izrez";
+  kreirana: string;
+  arhiviranaAt: string;
+}
 import type {
   AdminKupac,
   AdminKupacDetalj,
@@ -713,6 +722,14 @@ export const adminApi = {
 
   deleteProduct: (id: string) =>
     apiFetch<string>(`/admin/products/${id}`, { method: "DELETE" }).then(() => id),
+
+  /** Ranije slike proizvoda (zamijenjene ili uklonjene), najnovije prve. */
+  istorijaSlika: (id: string) =>
+    apiFetch<SlikaIstorije[]>(`/admin/products/${id}/slike`).then((r) => r.data),
+
+  /** Trajno briše sliku iz istorije; server odbija ako je još prikazuju stare narudžbe. */
+  obrisiSlikuIzIstorije: (id: string, kljuc: string) =>
+    apiFetch<void>(`/admin/products/${id}/slike/${kljuc}`, { method: "DELETE" }).then(() => undefined),
 
   /* Categories */
   createCategory: (body: CategoryInput) =>

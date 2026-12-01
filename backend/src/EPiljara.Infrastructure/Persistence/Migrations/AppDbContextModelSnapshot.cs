@@ -2196,6 +2196,9 @@ namespace EPiljara.Infrastructure.Persistence.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
+                    b.Property<DateTime?>("ArhiviranaAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<string>("ContentType")
                         .IsRequired()
                         .HasMaxLength(50)
@@ -2213,6 +2216,9 @@ namespace EPiljara.Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .HasColumnType("bytea");
 
+                    b.Property<Guid?>("ProductId")
+                        .HasColumnType("uuid");
+
                     b.Property<int>("Velicina")
                         .HasColumnType("integer");
 
@@ -2220,6 +2226,8 @@ namespace EPiljara.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("Kljuc")
                         .IsUnique();
+
+                    b.HasIndex("ProductId");
 
                     b.ToTable("Slike");
                 });
@@ -2857,6 +2865,14 @@ namespace EPiljara.Infrastructure.Persistence.Migrations
                         .IsRequired();
 
                     b.Navigation("Korpica");
+                });
+
+            modelBuilder.Entity("EPiljara.Domain.Entities.Slika", b =>
+                {
+                    b.HasOne("EPiljara.Domain.Entities.Product", null)
+                        .WithMany()
+                        .HasForeignKey("ProductId")
+                        .OnDelete(DeleteBehavior.SetNull);
                 });
 
             modelBuilder.Entity("EPiljara.Domain.Entities.StavkaKorpiceNarudzbe", b =>

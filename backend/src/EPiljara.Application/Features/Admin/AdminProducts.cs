@@ -1,6 +1,7 @@
 using EPiljara.Application.Common;
 using EPiljara.Application.Common.Interfaces;
 using EPiljara.Application.DTOs;
+using EPiljara.Application.Features.Slike;
 using EPiljara.Application.Mapping;
 using EPiljara.Domain.Common;
 using EPiljara.Domain.Entities;
@@ -90,6 +91,12 @@ internal static class BojaUlaz
         string.IsNullOrWhiteSpace(boja) ? null : boja.Trim().ToUpperInvariant();
 }
 
+/// <summary>Prazno polje slike iz forme znači „bez slike".</summary>
+internal static class SlikaUlaz
+{
+    public static string? Normalizuj(string? url) => string.IsNullOrWhiteSpace(url) ? null : url.Trim();
+}
+
 /* ---------- List ---------- */
 
 public record GetAdminProductsQuery : IRequest<IReadOnlyList<AdminProductDto>>;
@@ -135,8 +142,8 @@ public class CreateProductHandler(IAppDbContext db) : IRequestHandler<CreateProd
             Unit = UnitExtensions.ParseUnit(input.Unit),
             Stock = input.Stock,
             Description = input.Description ?? string.Empty,
-            ImageUrl = input.ImageUrl,
-            IzrezUrl = input.IzrezUrl,
+            ImageUrl = SlikaUlaz.Normalizuj(input.ImageUrl),
+            IzrezUrl = SlikaUlaz.Normalizuj(input.IzrezUrl),
             NazivEn = string.IsNullOrWhiteSpace(input.NazivEn) ? null : input.NazivEn.Trim(),
             OpisEn = string.IsNullOrWhiteSpace(input.OpisEn) ? null : input.OpisEn.Trim(),
             USpajzu = input.USpajzu ?? true,
@@ -159,6 +166,7 @@ public class CreateProductHandler(IAppDbContext db) : IRequestHandler<CreateProd
         product.ProvjeriInvarijantuKorpice();
 
         db.Products.Add(product);
+        await SlikeProizvoda.UskladiAsync(db, product, [], DateTime.UtcNow, ct);
         await db.SaveChangesAsync(ct);
         return product.ToAdminDto();
     }
@@ -204,8 +212,10 @@ public class UpdateProductHandler(IAppDbContext db) : IRequestHandler<UpdateProd
         product.Unit = UnitExtensions.ParseUnit(input.Unit);
         product.Stock = input.Stock;
         product.Description = input.Description ?? string.Empty;
-        product.ImageUrl = input.ImageUrl ?? product.ImageUrl;
-        product.IzrezUrl = input.IzrezUrl ?? product.IzrezUrl;
+        // null = ne mijenjaj (stari klijent), prazan string = ukloni sliku (ide u istoriju).
+        var prethodneSlike = new[] { product.ImageUrl, product.IzrezUrl };
+        if (input.ImageUrl is not null) product.ImageUrl = SlikaUlaz.Normalizuj(input.ImageUrl);
+        if (input.IzrezUrl is not null) product.IzrezUrl = SlikaUlaz.Normalizuj(input.IzrezUrl);
         product.NazivEn = string.IsNullOrWhiteSpace(input.NazivEn) ? null : input.NazivEn.Trim();
         product.OpisEn = string.IsNullOrWhiteSpace(input.OpisEn) ? null : input.OpisEn.Trim();
         product.USpajzu = input.USpajzu ?? product.USpajzu;
@@ -230,6 +240,7 @@ public class UpdateProductHandler(IAppDbContext db) : IRequestHandler<UpdateProd
         product.UpdatedAt = DateTime.UtcNow;
         product.ProvjeriInvarijantuKorpice();
 
+        await SlikeProizvoda.UskladiAsync(db, product, prethodneSlike, product.UpdatedAt, ct);
         await db.SaveChangesAsync(ct);
         return product.ToAdminDto();
     }
@@ -250,6 +261,8 @@ public class DeleteProductHandler(IAppDbContext db) : IRequestHandler<DeleteProd
         product.IsDeleted = true;
         product.IsAvailable = false;
         product.UpdatedAt = DateTime.UtcNow;
+        // Slike idu s proizvodom; ostaje samo ono što stare narudžbe još prikazuju (SlikeProizvoda).
+        await SlikeProizvoda.PocistiZaObrisaniAsync(db, product, product.UpdatedAt, ct);
         await db.SaveChangesAsync(ct);
         return cmd.Id;
     }

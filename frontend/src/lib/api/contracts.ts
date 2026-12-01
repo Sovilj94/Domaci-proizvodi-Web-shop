@@ -112,7 +112,10 @@ export interface ProductInput {
   ukloniAmbalazu?: boolean;
   /** Zadate količine po veličini korpice; poslato = zamijeni sve tri (null = nije zadato), izostanak = ne mijenjaj. */
   kolicine?: { mala: number | null; srednja: number | null; velika: number | null };
-  /** Slika bez pozadine za pločice korpica (`/slike/izrezi/...`). */
+  /**
+   * Slika bez pozadine za pločice korpica (`/slike/izrezi/...`). Kao i `imageUrl`: izostavljeno =
+   * ne mijenjaj, prazan string = ukloni (slika ide u istoriju proizvoda).
+   */
   izrezUrl?: string;
   /** Naziv i opis na engleskom (jezik sajta English); prazno = srpski. */
   nazivEn?: string;

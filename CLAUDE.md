@@ -1040,6 +1040,14 @@ using OSM tiles.
   creates a NEW key (so caches never serve a stale photo). Photos exist **only** in the database — the old
   `SeedSlike/` folder and its startup import were removed (credits: `docs/slike-izvori.md`). Do not put
   catalog photos back into the repo or `frontend/public`.
+  **Product images are linked and have history** (`Features/Slike/SlikeProizvoda.cs`): `Slika.ProductId`
+  ties a photo/izrez to its product; a replaced or removed one gets `ArhiviranaAt` (still served — old
+  orders keep the URL) and shows under "Ranije slike" in the product form (Vrati / Obriši trajno).
+  Deleting a product deletes its images except those still needed: URL in an `OrderItem` /
+  `GuestOrderRequestItem`, current images of a product that appears in orders/korpica content, or an
+  image another category/producer/recipe/block/product uses. Product create/update/delete must go
+  through `SlikeProizvoda` (`UskladiAsync` / `PocistiZaObrisaniAsync`). In `ProductInput`,
+  `imageUrl`/`izrezUrl` null = keep, `""` = remove.
   `SmartImage` falls back to a leaf placeholder on a failed load; `images.unoptimized` is on. Any
   *remote* image host must be whitelisted in `next.config.ts` `images.remotePatterns`.
 
