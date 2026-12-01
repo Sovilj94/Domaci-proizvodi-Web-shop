@@ -118,6 +118,14 @@ metadata from `stranica({ naslov, opis, putanja })` — never a bare `{ title }`
 URL and no description of its own; a private or token page gets `privatno("Naslov")` in its layout and
 its path in `app/robots.ts`. Client pages can't export metadata, so a dynamic one gets a server
 `layout.tsx` beside it with `generateMetadata` + `<JsonLd>` (see `products/[slug]/layout.tsx`).
+The body of a public page is server-rendered too: its `page.tsx` fetches through `seoApi` and wraps
+the client component (`*-strana.tsx` beside it) in `<Podaci unosi={[[queryKeys.x(…), data]]}>`
+(`lib/seo/podaci.tsx`). The key must be **exactly** the one the hook uses, or the client just loads it
+again. Never hydrate anything rendered from the clock (`useSedmica`, `useDeliverySlots`) — the server
+formats in UTC and the text mismatches. A page whose client component reads `useSearchParams()` must
+`await searchParams`, or Next prerenders it statically and ships only the Suspense spinner. Anything
+formatted for display must be identical in Node and Chrome: `Intl` with `bs-BA` is not (Chrome has no
+`bs` data — that is why `formatPrice` is hand-written); a mismatch is React error #418 in the console.
 Never put `alternates.canonical` or `openGraph.url` in the root layout — every page without its own
 would inherit the home page's. Indexing is **off unless `SEO_INDEX=true`**, so a local or test build
 always shows `noindex`; that's expected, not a bug.

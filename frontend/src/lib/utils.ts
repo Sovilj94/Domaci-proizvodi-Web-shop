@@ -6,14 +6,16 @@ export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
 }
 
-const priceFmt = new Intl.NumberFormat("bs-BA", {
-  minimumFractionDigits: 2,
-  maximumFractionDigits: 2,
-});
-
-/** Money in Bosnian convertible marks (BAM), rendered as "12,50 KM". */
+/**
+ * Money in Bosnian convertible marks (BAM), rendered as "1.234,50 KM". Deliberately not
+ * `Intl.NumberFormat("bs-BA")`: Chrome ships no `bs` locale data and falls back to "15.00",
+ * while Node formats "15,00" — server HTML and the browser disagreed and hydration failed
+ * (React #418) on every page with a price.
+ */
 export function formatPrice(amount: number): string {
-  return `${priceFmt.format(amount)} KM`;
+  const [cijeli, decimale] = Math.abs(amount).toFixed(2).split(".");
+  const grupisano = cijeli.replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+  return `${amount < 0 ? "-" : ""}${grupisano},${decimale} KM`;
 }
 
 /** "/kg", "/kom", "/l" — the per-unit suffix shown next to a price. */

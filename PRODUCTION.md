@@ -37,9 +37,15 @@ All of it lives in `frontend/src/lib/seo/` (site constants, `stranica()` / `priv
 helpers, schema.org JSON-LD, a server-side API fetcher) plus `app/robots.ts`, `app/sitemap.ts` and
 `app/manifest.ts`. The product, recipe, producer and basket pages are client components, so their
 title, description, canonical URL, Open Graph and JSON-LD come from a **server layout** next to each
-(`products/[slug]/layout.tsx`, …) that fetches the entity with a 4 s timeout and a 10 min cache. If
+(`products/[slug]/layout.tsx`, …) that fetches the entity with a 4 s timeout and a 1 min cache. If
 the API is asleep or unreachable the page still renders, with a generic title; if the API answers
-**404** the page returns a real 404. Private and token pages (account, cart, checkout, login,
+**404** the page returns a real 404. The page **body** is in the HTML too, not just the metadata:
+each public `page.tsx` is a server component that fetches the same data and hands it to TanStack
+Query through `<Podaci>` (`lib/seo/podaci.tsx`, `HydrationBoundary`), then renders the client
+component from the `*-strana.tsx` file beside it — so crawlers and link previews that don't run
+JavaScript see the product, recipe, producer, korpica and Špajz text instead of a spinner. The
+week data (deadline, delivery days) is deliberately left client-only: it is formatted with the
+local clock, and the server runs in UTC. Private and token pages (account, cart, checkout, login,
 `/potvrda`, `/narudzba`, admin) are `noindex` via `privatno()` in their layouts and disallowed in
 `robots.txt`. Going live: set the three variables above, redeploy, then submit
 `https://<domain>/sitemap.xml` in Google Search Console.

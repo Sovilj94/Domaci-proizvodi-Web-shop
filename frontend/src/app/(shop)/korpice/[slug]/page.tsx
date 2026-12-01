@@ -1,43 +1,26 @@
-"use client";
-
-import { Suspense, useEffect } from "react";
-import { useParams, useRouter } from "next/navigation";
-import { useQuery } from "@tanstack/react-query";
-import { IzborKorpice } from "@/components/korpice/izbor-korpice";
-import { LoadingBlock } from "@/components/ui/spinner";
-import { korpiceApi } from "@/lib/api/endpoints";
+import { queryKeys } from "@/lib/api/hooks";
 import { jeVrsta } from "@/lib/planovi";
+import { seoApi } from "@/lib/seo/api";
+import { Podaci } from "@/lib/seo/podaci";
+import KorpiceStrana from "./korpice-strana";
 
 /**
- * `/korpice/povrce` i `/korpice/voce` su izbor korpice (R2). Svaki drugi segment je stari
- * slug korpice (`/korpice/srednja-korpica-povrca`, linkovi iz mejlova i naloga) i preusmjerava
- * se na novu adresu `/korpice/{vrsta}/{velicina}`.
+ * Izbor korpice (`/korpice/povrce|voce`): lista korpica stiže već u HTML-u (lib/seo/podaci.tsx).
+ * `searchParams` čini stranicu dinamičkom — inače `useSearchParams()` u `IzborKorpice` na
+ * serveru ostavi samo Suspense spinner i sadržaj opet ne bi bio u HTML-u.
  */
-export default function KorpiceSlugPage() {
-  const slug = String(useParams().slug);
-
-  if (jeVrsta(slug)) {
-    return (
-      <Suspense fallback={<LoadingBlock />}>
-        <IzborKorpice vrsta={slug} />
-      </Suspense>
-    );
-  }
-  return <StariSlug slug={slug} />;
-}
-
-function StariSlug({ slug }: { slug: string }) {
-  const router = useRouter();
-  const { data, isError } = useQuery({
-    queryKey: ["korpice", "detalj", slug],
-    queryFn: () => korpiceApi.korpica(slug),
-    retry: false,
-  });
-
-  useEffect(() => {
-    if (data) router.replace(`/korpice/${data.tip}/${data.velicina}`);
-    else if (isError) router.replace("/korpice/povrce");
-  }, [data, isError, router]);
-
-  return <LoadingBlock />;
+export default async function Page({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ slug: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  const [{ slug }] = await Promise.all([params, searchParams]);
+  const korpice = jeVrsta(slug) ? await seoApi.korpice() : null;
+  return (
+    <Podaci unosi={[[queryKeys.korpiceLista(), korpice]]}>
+      <KorpiceStrana />
+    </Podaci>
+  );
 }

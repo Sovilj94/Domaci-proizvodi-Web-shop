@@ -1,33 +1,32 @@
-"use client";
+import { queryKeys } from "@/lib/api/hooks";
+import { seoApi } from "@/lib/seo/api";
+import { Podaci } from "@/lib/seo/podaci";
+import KorpicaStrana from "./korpica-strana";
 
-import Link from "next/link";
-import { Suspense } from "react";
-import { useParams } from "next/navigation";
-import { KorpicaDetalj } from "@/components/korpice/korpica-detalj";
-import { buttonVariants } from "@/components/ui/button";
-import { LoadingBlock } from "@/components/ui/spinner";
-import { jeVelicina, jeVrsta } from "@/lib/planovi";
-
-/** Stranica jedne korpice: `/korpice/{povrce|voce}/{mala|srednja|velika}?plan=` (R2). */
-export default function KorpicaPage() {
-  const params = useParams();
-  const vrsta = String(params.slug);
-  const velicina = String(params.velicina);
-
-  if (!jeVrsta(vrsta) || !jeVelicina(velicina)) {
-    return (
-      <div className="mx-auto max-w-xl px-4 py-16 text-center">
-        <h1 className="text-2xl font-bold text-ink">Korpica nije pronađena</h1>
-        <Link href="/korpice/povrce" className={`${buttonVariants()} mt-6`}>
-          Pogledaj korpice
-        </Link>
-      </div>
-    );
-  }
-
+/**
+ * Stranica jedne korpice: lista korpica i sadržaj ove sedmice stižu već u HTML-u
+ * (lib/seo/podaci.tsx). Korpica se bira kao u `KorpicaDetalj`. `searchParams` čini stranicu
+ * dinamičkom, da `useSearchParams()` (`?plan=`) ne ostavi samo Suspense spinner.
+ */
+export default async function Page({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ slug: string; velicina: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  const [{ slug, velicina }] = await Promise.all([params, searchParams]);
+  const korpice = await seoApi.korpice();
+  const korpica = korpice?.find((k) => k.tip === slug && k.velicina === velicina && k.dostupna);
+  const sadrzaj = korpica ? await seoApi.sadrzajKorpice(korpica.slug) : null;
   return (
-    <Suspense fallback={<LoadingBlock />}>
-      <KorpicaDetalj vrsta={vrsta} velicina={velicina} />
-    </Suspense>
+    <Podaci
+      unosi={[
+        [queryKeys.korpiceLista(), korpice],
+        ...(korpica ? [[["korpice", "sadrzaj", korpica.slug], sadrzaj] as const] : []),
+      ]}
+    >
+      <KorpicaStrana />
+    </Podaci>
   );
 }

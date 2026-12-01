@@ -5,6 +5,8 @@ import { CartDrawer } from "@/components/shop/cart-drawer";
 import { JezikProvider } from "@/components/jezik/jezik-provider";
 import { JsonLd, sajtLd } from "@/lib/seo/json-ld";
 import { seoApi } from "@/lib/seo/api";
+import { Podaci } from "@/lib/seo/podaci";
+import { queryKeys } from "@/lib/api/hooks";
 
 /**
  * Raspored po uzoru na farmit (R1): zaglavlje, krem traka roka (osim na početnoj), sadržaj,
@@ -15,9 +17,16 @@ import { seoApi } from "@/lib/seo/api";
  * `lg:top-28`) računaju samo visinu zaglavlja (72px / 96px).
  */
 export default async function ShopLayout({ children }: { children: React.ReactNode }) {
-  const sadrzaj = await seoApi.sadrzajSajta();
+  const [sadrzaj, blokovi] = await Promise.all([seoApi.sadrzajSajta(), seoApi.blokovi()]);
   return (
-    <>
+    // Kontakt (footer, /o-nama, pitanja) i blokovi sadržaja (hero, kartice, pločice) stižu već u
+    // HTML-u svake javne stranice (lib/seo/podaci.tsx).
+    <Podaci
+      unosi={[
+        [queryKeys.sadrzajSajta(), sadrzaj],
+        [queryKeys.blokoviSadrzaja(), blokovi],
+      ]}
+    >
       {/* schema.org GroceryStore + WebSite (sa pretragom Špajza) na svakoj javnoj stranici. */}
       <JsonLd data={sajtLd(sadrzaj?.telefon)} />
       <ShopNavbar />
@@ -26,6 +35,6 @@ export default async function ShopLayout({ children }: { children: React.ReactNo
       <ShopFooter />
       <CartDrawer />
       <JezikProvider />
-    </>
+    </Podaci>
   );
 }
